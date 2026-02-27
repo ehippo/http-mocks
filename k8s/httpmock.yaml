@@ -1,0 +1,128 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: httpmock
+
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: httpmock
+  namespace: httpmock
+  labels:
+    app: httpmock
+spec:
+  serviceName: httpmock-headless
+  replicas: 1
+  selector:
+    matchLabels:
+      app: httpmock
+  template:
+    metadata:
+      labels:
+        app: httpmock
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+        - name: httpmock
+          image: yourregistry/httpmock:latest   # <-- replace with your registry
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: ADDR
+              value: ":8080"
+            - name: DB_PATH
+              value: "/data/mocks.db"
+            - name: LOG_LEVEL
+              value: "info"
+          volumeMounts:
+            - name: data
+              mountPath: "/data"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+  # volumeClaimTemplates creates a PVC named "data-httpmock-0" automatically.
+  # This PVC survives pod restarts AND redeployments — data is only lost if
+  # you explicitly delete the PVC: kubectl delete pvc data-httpmock-0 -n httpmock
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+
+---
+# Headless service — required by StatefulSet for stable pod DNS
+apiVersion: v1
+kind: Service
+metadata:
+  name: httpmock-headless
+  namespace: httpmock
+spec:
+  clusterIP: None
+  selector:
+    app: httpmock
+  ports:
+    - name: http
+      port: 8080
+
+---
+# ClusterIP service — reach from inside the cluster at:
+#   http://httpmock.httpmock.svc.cluster.local:8080
+apiVersion: v1
+kind: Service
+metadata:
+  name: httpmock
+  namespace: httpmock
+spec:
+  selector:
+    app: httpmock
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+
+---
+# Optional Ingress — single host, both mock traffic and management API
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: httpmock
+  namespace: httpmock
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: mock.example.internal
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: httpmock
+                port:
+                  name: http
