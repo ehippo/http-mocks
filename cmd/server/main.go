@@ -18,8 +18,8 @@ import (
 
 func main() {
 	var (
-		addr     = flag.String("addr", envOrDefault("ADDR", ":8080"), "listen address")
-		dbPath   = flag.String("db", envOrDefault("DB_PATH", "/data/mocks.db"), "SQLite database path")
+		port     = flag.String("port", envOrDefault("PORT", "8080"), "listen port")
+		dbPath   = flag.String("db", envOrDefault("DB_PATH", "./mocks.db"), "SQLite database path")
 		logLevel = flag.String("log-level", envOrDefault("LOG_LEVEL", "info"), "log level")
 	)
 	flag.Parse()
@@ -48,27 +48,25 @@ func main() {
 	// Management API & UI
 	r.Get("/health", handler.HealthHandler)
 	r.Get("/ui", handler.UIHandler)
-	r.Route("/api", func(r chi.Router) {
-		r.Route("/mocks", func(r chi.Router) {
-			r.Get("/", mh.List)
-			r.Post("/", mh.Create)
-			r.Get("/{id}", mh.Get)
-			r.Put("/{id}", mh.Update)
-			r.Delete("/{id}", mh.Delete)
-		})
-		r.Route("/hits", func(r chi.Router) {
-			r.Get("/", mh.ListHits)
-			r.Delete("/", mh.ClearHits)
-		})
-	})
+
+	// Mocks Management
+	r.Get("/api/mocks", mh.List)
+	r.Post("/api/mocks", mh.Create)
+	r.Get("/api/mocks/{id}", mh.Get)
+	r.Put("/api/mocks/{id}", mh.Update)
+	r.Delete("/api/mocks/{id}", mh.Delete)
+
+	// Hits Management
+	r.Get("/api/hits", mh.ListHits)
+	r.Delete("/api/hits", mh.ClearHits)
 
 	// Mock catch-all (everything NOT starting with /api, /ui, /health)
 	r.HandleFunc("/*", ms.ServeHTTP)
 
-	srv := &http.Server{Addr: *addr, Handler: r}
+	srv := &http.Server{Addr: ":" + *port, Handler: r}
 
 	go func() {
-		logger.Info("httpmock server listening", "addr", *addr, "ui", "/ui")
+		logger.Info("httpmock server listening on http://localhost:" + *port + "/ui")
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			logger.Error("server error", "err", err)
 			os.Exit(1)

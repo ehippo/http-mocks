@@ -580,7 +580,7 @@ const uiHTML = `<!DOCTYPE html>
       <span class="nav-count live" id="mockCount">0</span>
     </div>
     <div class="nav-item" onclick="switchView('hits', this)">
-      <span class="nav-icon">◈</span> Request Hits
+      <span class="nav-icon" style="top:1px;position:relative">◈</span> Request Hits
       <span class="nav-count" id="hitCount">0</span>
     </div>
 
@@ -766,12 +766,11 @@ async function apiFetch(path, opts={}) {
   return data;
 }
 
-
 // ---- Mocks view -------------------------------------------------------
 
 async function loadMocks() {
   try {
-    allMocks = (await apiFetch('/mocks/')) || [];
+    allMocks = (await apiFetch('/mocks')) || [];
     renderMocks(allMocks);
     updateStats();
     document.getElementById('mockCount').textContent = allMocks.length;
@@ -795,7 +794,7 @@ function renderMocks(mocks) {
     '</tr></thead><tbody>' +
     mocks.map(m => {
       const sc = m.status_code;
-      const scClass = sc>=500?'s5xx':sc>=400?'s4xx':sc>=300?'s3xx':'s2xx';
+      const scClass = sc>=500?"s5xx":sc>=400?"s4xx":sc>=300?"s3xx":"s2xx";
       const method = (m.method||'GET').toUpperCase();
       const mClass = method==='*'?'method-ANY':'method-'+method;
       return '<tr>' +
@@ -845,7 +844,7 @@ async function deleteMock(id, name) {
 
 async function loadHits() {
   try {
-    allHits = (await apiFetch('/hits/?limit=200')) || [];
+    allHits = (await apiFetch('/hits?limit=200')) || [];
     renderHits(allHits);
     document.getElementById('hitCount').textContent = allHits.length;
     updateStats();
@@ -887,7 +886,7 @@ function renderHits(hits) {
 async function clearHits() {
   if (!confirm('Clear all hit history?')) return;
   try {
-    await apiFetch('/hits/', { method: 'DELETE' });
+    await apiFetch('/hits', { method: 'DELETE' });
     allHits = [];
     renderHits([]);
     document.getElementById('hitCount').textContent = '0';
@@ -998,7 +997,7 @@ async function saveMock() {
       await apiFetch('/mocks/' + editingId, { method: 'PUT', body: JSON.stringify(payload) });
       toast('mock updated', 'ok');
     } else {
-      await apiFetch('/mocks/', { method: 'POST', body: JSON.stringify(payload) });
+      await apiFetch('/mocks', { method: 'POST', body: JSON.stringify(payload) });
       toast('mock created', 'ok');
     }
     closeModal();

@@ -33,8 +33,13 @@ make run
 ```
 
 ### Run with Go
-```powershell
-$env:ADDR=":8080"; $env:DB_PATH="./mocks.db"; go run ./cmd/server
+```bash
+go run ./cmd/server/main.go
+```
+
+### Build with Go
+```bash
+go build ./cmd/server/main.go
 ```
 
 ---
