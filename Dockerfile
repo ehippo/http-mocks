@@ -1,31 +1,32 @@
 # ---- Build stage ----
-FROM golang:1.22-alpine AS builder
-
-# CGO is required for sqlite3
-RUN apk add --no-cache gcc musl-dev
+FROM golang:1.24-alpine AS builder
 
 WORKDIR /app
+
+# Copy dependency files and download
 COPY go.mod go.sum ./
 RUN go mod download
 
+# Copy source code
 COPY . .
-RUN CGO_ENABLED=1 GOOS=linux go build \
+
+# Build a fully static binary without CGO
+# modernc.org/sqlite is pure Go, so CGO is not needed.
+RUN CGO_ENABLED=0 GOOS=linux go build \
     -ldflags="-s -w" \
     -o /httpmock ./cmd/server
 
 # ---- Runtime stage ----
-FROM alpine:3.19
+# 'static' is the smallest distroless image, containing only basics like CA certs
+FROM gcr.io/distroless/static-debian12
 
-RUN apk add --no-cache ca-certificates sqlite
+# Use non-root user (provided by distroless)
+USER nonroot:nonroot
 
-# Create data directory (will be a PersistentVolume mount in k8s)
-RUN mkdir -p /data
+# Copy the binary from builder
+COPY --from=builder /httpmock /httpmock
 
-COPY --from=builder /httpmock /usr/local/bin/httpmock
-
-# Management API
-EXPOSE 8081
-# Mock server
+# Mock server port
 EXPOSE 8080
 
-ENTRYPOINT ["httpmock"]
+ENTRYPOINT ["/httpmock"]
